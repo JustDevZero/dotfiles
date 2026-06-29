@@ -136,6 +136,7 @@ update_uv
 update_mise
 update_starship
 update_bofh_excuses
+configure_git_signing
 compile_zsh
 
 echo ''

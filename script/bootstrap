@@ -328,6 +328,7 @@ if [ "$update_only" = true ]; then
   info "update-only mode — skipping installs"
 else
   ensure_localrc
+  configure_git_signing "$dry_run"
   install_uv
   install_mise
   install_starship
