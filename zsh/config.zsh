@@ -147,4 +147,4 @@ else
 fi
 #export GIT_PAGER="cat git diff"
 export LESSHISTFILE="${LESSHISTFILE:-$HOME/.lesshst}"
-export LESS="${LESS:--F -X}"
+export LESS="${LESS:--F -X -R}"
