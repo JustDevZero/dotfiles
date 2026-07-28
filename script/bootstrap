@@ -188,6 +188,9 @@ install_dotfiles() {
       config.toml.symlink)
         mkdir -p "$HOME/.config/mise"
         dst="$HOME/.config/mise/config.toml" ;;
+      flatpak-env.conf.symlink)
+        mkdir -p "$HOME/.config/environment.d"
+        dst="$HOME/.config/environment.d/flatpak.conf" ;;
       *)
         dst="$HOME/.$(basename "${src%.*}")" ;;
     esac
