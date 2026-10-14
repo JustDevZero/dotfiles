@@ -702,28 +702,33 @@ known_hosts_del() {
 # SSH host groups: private files in ~/.ssh/config.d/<group>.conf (never in this
 # repo); the enabled ones are symlinked into config.d/enabled, which
 # ~/.ssh/config includes (script/bootstrap or `sshgroup init` adds the line).
+# `pull`/`push` sync them with Doppler (one secret per group, GROUP_<NAME>, in
+# $SSH_GROUPS_DOPPLER_PROJECT/$SSH_GROUPS_DOPPLER_CONFIG, default ssh/prd).
 sshgroup() {
   local dir="$HOME/.ssh/config.d"
+  local project="${SSH_GROUPS_DOPPLER_PROJECT:-ssh}"
+  local config="${SSH_GROUPS_DOPPLER_CONFIG:-prd}"
   local cmd="${1:-list}"
-  [[ $# -gt 0 ]] && shift
+  [ $# -gt 0 ] && shift
+  local f g name file key json
   case "$cmd" in
     list|ls)
-      local f name state hosts found=0
-      for f in "$dir"/*.conf(N); do
+      local state hosts found=0
+      for f in "$dir"/*.conf; do
+        [ -f "$f" ] || continue
         found=1
-        name="${f:t:r}"
+        name=$(basename "$f" .conf)
         state=off
-        [[ -e "$dir/enabled/$name.conf" ]] && state=on
+        [ -e "$dir/enabled/$name.conf" ] && state=on
         hosts=$(awk 'tolower($1) == "host" { $1 = ""; printf "%s", $0 }' "$f")
         printf '%-4s %-16s%s\n' "$state" "$name" "$hosts"
       done
-      (( found )) || printf 'sshgroup: no groups yet; add %s/<group>.conf\n' "$dir" >&2
+      [ "$found" = 1 ] || printf 'sshgroup: no groups yet; add %s/<group>.conf or run sshgroup pull\n' "$dir" >&2
       ;;
     on|enable)
-      [[ $# -gt 0 ]] || { printf 'usage: sshgroup on <group>...\n' >&2; return 1; }
-      local g
+      [ $# -gt 0 ] || { printf 'usage: sshgroup on <group>...\n' >&2; return 1; }
       for g in "$@"; do
-        if [[ ! -f "$dir/$g.conf" ]]; then
+        if [ ! -f "$dir/$g.conf" ]; then
           printf 'sshgroup: no group %s (%s/%s.conf)\n' "$g" "$dir" "$g" >&2
           return 1
         fi
@@ -731,26 +736,59 @@ sshgroup() {
       done
       ;;
     off|disable)
-      [[ $# -gt 0 ]] || { printf 'usage: sshgroup off <group>...\n' >&2; return 1; }
-      local g
+      [ $# -gt 0 ] || { printf 'usage: sshgroup off <group>...\n' >&2; return 1; }
       for g in "$@"; do
         rm -f "$dir/enabled/$g.conf" && printf 'off %s\n' "$g"
       done
       ;;
     init)
       mkdir -p "$dir/enabled" && chmod 700 "$HOME/.ssh" "$dir" "$dir/enabled" || return 1
-      local config="$HOME/.ssh/config"
-      if [[ -f "$config" ]] && grep -qF 'Include config.d/enabled/*.conf' "$config"; then
-        printf 'sshgroup: %s already includes the enabled groups\n' "$config"
+      file="$HOME/.ssh/config"
+      if [ -f "$file" ] && grep -qF 'Include config.d/enabled/*.conf' "$file"; then
+        printf 'sshgroup: %s already includes the enabled groups\n' "$file"
         return 0
       fi
       # First match wins in ssh_config: the groups go before any defaults.
-      { printf 'Include config.d/enabled/*.conf\n\n'; if [[ -f "$config" ]]; then cat "$config"; fi; } > "$config.tmp" \
-        && chmod 600 "$config.tmp" && mv "$config.tmp" "$config" \
-        && printf 'sshgroup: added the Include line to %s\n' "$config"
+      { printf 'Include config.d/enabled/*.conf\n\n'; if [ -f "$file" ]; then cat "$file"; fi; } > "$file.tmp" \
+        && chmod 600 "$file.tmp" && mv "$file.tmp" "$file" \
+        && printf 'sshgroup: added the Include line to %s\n' "$file"
+      ;;
+    pull)
+      # Downloads every group (enabled ones stay as they are; local-only groups are kept).
+      dotfiles_require doppler jq || return 1
+      json=$(doppler secrets download --project "$project" --config "$config" --no-file --format json) || {
+        printf 'sshgroup: cannot read Doppler %s/%s (run doppler login)\n' "$project" "$config" >&2
+        return 1
+      }
+      mkdir -p "$dir/enabled" && chmod 700 "$HOME/.ssh" "$dir" "$dir/enabled" || return 1
+      for key in $(printf '%s' "$json" | jq -r 'keys[] | select(startswith("GROUP_"))'); do
+        name=$(printf '%s' "${key#GROUP_}" | tr 'A-Z_' 'a-z-')
+        file="$dir/$name.conf"
+        printf '%s' "$json" | jq -r --arg k "$key" '.[$k]' > "$file.tmp" && chmod 600 "$file.tmp" || return 1
+        if cmp -s "$file.tmp" "$file"; then
+          rm -f "$file.tmp"
+          printf 'same %s\n' "$name"
+        else
+          mv "$file.tmp" "$file" && printf 'got  %s\n' "$name"
+        fi
+      done
+      ;;
+    push)
+      [ $# -gt 0 ] || { printf 'usage: sshgroup push <group>...\n' >&2; return 1; }
+      dotfiles_require doppler || return 1
+      for g in "$@"; do
+        case "$g" in
+          *[!a-z0-9-]*|'') printf 'sshgroup: group names use a-z, 0-9 and -: %s\n' "$g" >&2; return 1 ;;
+        esac
+        file="$dir/$g.conf"
+        [ -f "$file" ] || { printf 'sshgroup: no group %s (%s)\n' "$g" "$file" >&2; return 1; }
+        key="GROUP_$(printf '%s' "$g" | tr 'a-z-' 'A-Z_')"
+        doppler secrets set "$key" --project "$project" --config "$config" --silent < "$file" > /dev/null \
+          && printf 'pushed %s\n' "$g" || return 1
+      done
       ;;
     *)
-      printf 'usage: sshgroup [list | on <group>... | off <group>... | init]\n' >&2
+      printf 'usage: sshgroup [list | on <group>... | off <group>... | init | pull | push <group>...]\n' >&2
       return 1
       ;;
   esac
