@@ -118,8 +118,6 @@ Edit it to set machine-specific values — it is never tracked by git:
 | `SVG_EDITOR` | SVG editor for `.svg` associations |
 | `PROJECTS` | Base path for code projects |
 | `PAGER` | Pager (default: `less`) |
-| `SSH_GROUPS_DOPPLER_PROJECT` | Doppler project with the SSH host groups for `sshgroup pull/push` (default: `ssh`) |
-| `SSH_GROUPS_DOPPLER_CONFIG` | Its Doppler config (default: `prd`) |
 
 ---
 
@@ -292,10 +290,12 @@ Available when `ansible` is installed:
 | `sshgroup [list]` | List SSH host groups (`~/.ssh/config.d/<group>.conf`), whether each is on, and its hosts |
 | `sshgroup on\|off <group>...` | Enable or disable host groups on this machine (symlinks in `~/.ssh/config.d/enabled`) |
 | `sshgroup init` | Add `Include config.d/enabled/*.conf` to the top of `~/.ssh/config` (bootstrap does it too) |
-| `sshgroup pull` | Download every group from Doppler into `~/.ssh/config.d` (bootstrap does it too when `doppler login` is done); enabled groups and local-only groups are kept |
-| `sshgroup push <group>...` | Upload groups to Doppler after editing them (one secret per group, `GROUP_<NAME>`) |
+| `sshgroup login <source> [project] [config]` | Log into one Doppler source of groups on this machine (default project/config: `ssh`/`prd`); each source keeps its own session in `~/.config/sshgroup/<source>` |
+| `sshgroup logout <source>` | Revoke a source's session and remove its groups from this machine |
+| `sshgroup pull` | Download the groups of every source logged in here (bootstrap does it too); sources without a session are skipped, enabled and local-only groups are kept |
+| `sshgroup push <source> <group>...` | Upload groups to a source after editing them (one secret per group, `GROUP_<NAME>`) |
 
-Host groups keep machine- and job-specific hosts out of this public repo: each group is a private file in `~/.ssh/config.d/` (e.g. `work.conf`), and each machine enables only the groups it needs. To carry them between machines, they are kept in Doppler (project `SSH_GROUPS_DOPPLER_PROJECT`, config `SSH_GROUPS_DOPPLER_CONFIG`; default `ssh`/`prd`): `doppler login` once per machine, then `sshgroup pull`. `~/.ssh/config` keeps the shared defaults after the `Include` line, since in `ssh_config` the first value found wins.
+Host groups keep machine- and job-specific hosts out of this public repo: each group is a private file in `~/.ssh/config.d/` (e.g. `work.conf`), and each machine enables only the groups it needs. To carry them between machines, they are kept in Doppler, split into sources: a source is a Doppler workplace and project with its own login, e.g. `personal` and `work`. A machine only downloads the sources it was logged into with `sshgroup login`, so a work source never reaches a machine where you did not log into it, and `sshgroup logout` takes it off again. The Doppler session used by `doppler` itself is not used. `~/.ssh/config` keeps the shared defaults after the `Include` line, since in `ssh_config` the first value found wins.
 
 ### zsh-only functions
 

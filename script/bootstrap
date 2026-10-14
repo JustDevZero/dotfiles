@@ -96,15 +96,16 @@ ensure_ssh_groups() {
   success "added SSH host groups to $config"
 }
 
-# Downloads the private SSH host groups from Doppler (sshgroup pull) when the
-# Doppler CLI is installed and logged in; otherwise says how to do it later.
+# Downloads the private SSH host groups (sshgroup pull) from the Doppler
+# sources this machine is logged into; otherwise says how to add one later.
 pull_ssh_groups() {
+  local sources="${XDG_CONFIG_HOME:-$HOME/.config}/sshgroup"
   if ! command -v doppler &>/dev/null || ! command -v zsh &>/dev/null; then
-    warn "skipping SSH host groups: install the Doppler CLI, then run doppler login and sshgroup pull"
+    warn "skipping SSH host groups: install the Doppler CLI, then run sshgroup login <source> and sshgroup pull"
     return
   fi
-  if ! doppler me &>/dev/null; then
-    warn "skipping SSH host groups: run doppler login, then sshgroup pull"
+  if [ -z "$(ls -A "$sources" 2>/dev/null)" ]; then
+    warn "skipping SSH host groups: no sources yet; run sshgroup login <source>, then sshgroup pull"
     return
   fi
   if [ "$dry_run" = true ]; then
@@ -114,7 +115,7 @@ pull_ssh_groups() {
   if zsh -c "source '$DOTFILES_ROOT/system/programs.zsh' && sshgroup pull"; then
     success "SSH host groups downloaded; enable them with sshgroup on <group>"
   else
-    warn "could not download the SSH host groups (sshgroup pull)"
+    warn "some SSH host groups were not downloaded (see above)"
   fi
 }
 

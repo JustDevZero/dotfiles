@@ -71,13 +71,6 @@ fi
 # RES_MODE_B="id:XXXX res:1920x1200 scaling:on origin:(0,0) degree:0" # displayplacer (one quoted string)
 
 # ---------------------------------------------------------------------------
-# SSH host groups (`sshgroup pull/push`): Doppler project and config that hold
-# them, one secret per group (GROUP_<NAME>). Defaults: ssh / prd.
-# ---------------------------------------------------------------------------
-# SSH_GROUPS_DOPPLER_PROJECT="ssh"
-# SSH_GROUPS_DOPPLER_CONFIG="prd"
-
-# ---------------------------------------------------------------------------
 # Local PATH additions
 # ---------------------------------------------------------------------------
 # export PATH="$HOME/.local/bin:$PATH"
