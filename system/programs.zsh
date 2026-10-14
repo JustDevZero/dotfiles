@@ -699,6 +699,63 @@ known_hosts_del() {
   ssh-keygen -R "$host" 2>/dev/null && printf 'removed %s from known_hosts\n' "$host"
 }
 
+# SSH host groups: private files in ~/.ssh/config.d/<group>.conf (never in this
+# repo); the enabled ones are symlinked into config.d/enabled, which
+# ~/.ssh/config includes (script/bootstrap or `sshgroup init` adds the line).
+sshgroup() {
+  local dir="$HOME/.ssh/config.d"
+  local cmd="${1:-list}"
+  [[ $# -gt 0 ]] && shift
+  case "$cmd" in
+    list|ls)
+      local f name state hosts found=0
+      for f in "$dir"/*.conf(N); do
+        found=1
+        name="${f:t:r}"
+        state=off
+        [[ -e "$dir/enabled/$name.conf" ]] && state=on
+        hosts=$(awk 'tolower($1) == "host" { $1 = ""; printf "%s", $0 }' "$f")
+        printf '%-4s %-16s%s\n' "$state" "$name" "$hosts"
+      done
+      (( found )) || printf 'sshgroup: no groups yet; add %s/<group>.conf\n' "$dir" >&2
+      ;;
+    on|enable)
+      [[ $# -gt 0 ]] || { printf 'usage: sshgroup on <group>...\n' >&2; return 1; }
+      local g
+      for g in "$@"; do
+        if [[ ! -f "$dir/$g.conf" ]]; then
+          printf 'sshgroup: no group %s (%s/%s.conf)\n' "$g" "$dir" "$g" >&2
+          return 1
+        fi
+        ln -sfn "../$g.conf" "$dir/enabled/$g.conf" && printf 'on  %s\n' "$g"
+      done
+      ;;
+    off|disable)
+      [[ $# -gt 0 ]] || { printf 'usage: sshgroup off <group>...\n' >&2; return 1; }
+      local g
+      for g in "$@"; do
+        rm -f "$dir/enabled/$g.conf" && printf 'off %s\n' "$g"
+      done
+      ;;
+    init)
+      mkdir -p "$dir/enabled" && chmod 700 "$HOME/.ssh" "$dir" "$dir/enabled" || return 1
+      local config="$HOME/.ssh/config"
+      if [[ -f "$config" ]] && grep -qF 'Include config.d/enabled/*.conf' "$config"; then
+        printf 'sshgroup: %s already includes the enabled groups\n' "$config"
+        return 0
+      fi
+      # First match wins in ssh_config: the groups go before any defaults.
+      { printf 'Include config.d/enabled/*.conf\n\n'; if [[ -f "$config" ]]; then cat "$config"; fi; } > "$config.tmp" \
+        && chmod 600 "$config.tmp" && mv "$config.tmp" "$config" \
+        && printf 'sshgroup: added the Include line to %s\n' "$config"
+      ;;
+    *)
+      printf 'usage: sshgroup [list | on <group>... | off <group>... | init]\n' >&2
+      return 1
+      ;;
+  esac
+}
+
 ###      LANGUAGE ALIASES      ###
 _dotfiles_lang="${DOTFILES_LANG:-${LANG:-en}}"
 case "$_dotfiles_lang" in

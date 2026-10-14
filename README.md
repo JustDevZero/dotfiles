@@ -287,6 +287,11 @@ Available when `ansible` is installed:
 |----------|-------------|
 | `sshping <host>` | Verify SSH connectivity with a 5s timeout |
 | `known_hosts_del <host>` | Remove a host entry from `~/.ssh/known_hosts` |
+| `sshgroup [list]` | List SSH host groups (`~/.ssh/config.d/<group>.conf`), whether each is on, and its hosts |
+| `sshgroup on\|off <group>...` | Enable or disable host groups on this machine (symlinks in `~/.ssh/config.d/enabled`) |
+| `sshgroup init` | Add `Include config.d/enabled/*.conf` to the top of `~/.ssh/config` (bootstrap does it too) |
+
+Host groups keep machine- and job-specific hosts out of this public repo: each group is a private file in `~/.ssh/config.d/` (e.g. `work.conf`), and each machine enables only the groups it needs. `~/.ssh/config` keeps the shared defaults after the `Include` line, since in `ssh_config` the first value found wins.
 
 ### zsh-only functions
 

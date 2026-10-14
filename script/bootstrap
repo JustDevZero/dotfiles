@@ -75,6 +75,27 @@ ensure_localrc() {
   success "created $HOME/.localrc from template"
 }
 
+# SSH host groups (see sshgroup in system/programs.zsh): the groups themselves
+# are private and never live in this repo; this only adds the Include line.
+ensure_ssh_groups() {
+  local config="$HOME/.ssh/config"
+  local include='Include config.d/enabled/*.conf'
+  if [ -f "$config" ] && grep -qF "$include" "$config"; then
+    success "already includes SSH host groups $config"
+    return
+  fi
+  if [ "$dry_run" = true ]; then
+    info "would add '$include' to the top of $config"
+    return
+  fi
+  mkdir -p "$HOME/.ssh/config.d/enabled"
+  chmod 700 "$HOME/.ssh" "$HOME/.ssh/config.d" "$HOME/.ssh/config.d/enabled"
+  { printf '%s\n\n' "$include"; if [ -f "$config" ]; then cat "$config"; fi; } > "$config.tmp"
+  chmod 600 "$config.tmp"
+  mv "$config.tmp" "$config"
+  success "added SSH host groups to $config"
+}
+
 same_link_target() {
   [ -L "$2" ] && [ "$(readlink "$2")" = "$1" ]
 }
@@ -331,6 +352,7 @@ if [ "$update_only" = true ]; then
   info "update-only mode — skipping installs"
 else
   ensure_localrc
+  ensure_ssh_groups
   configure_git_signing "$dry_run"
   install_uv
   install_mise
