@@ -132,3 +132,4 @@ if [[ -n "$ZSH_VERSION" ]]; then
     [[ "$_distro" = "arch" || "$_distro" = "manjaro" || "$_distro" = "endeavouros" ]] && alias -s PKGBUILD="$EDITOR"
 fi
 unset _distro _version
+alias cc-sys='CLAUDE_SECURESTORAGE_CONFIG_DIR="$HOME/.claude-personal" claude'
