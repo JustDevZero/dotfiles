@@ -1,14 +1,25 @@
 #!/bin/bash
-# based on http://www.snip2code.com/Snippet/165926/Check-for-ipdb-breakpoints-git-hook
+# Reject commits that add leftover breakpoints.
+# Only checks lines *added* in the staged changes, per language:
+#   Python:      import pdb/ipdb, pdb.set_trace(), breakpoint()
+#   JS/TS/Vue:   a `debugger` statement
+# Bypass once with: git commit --no-verify
 
-pdb_check=$(git grep -E -n '[ ;]i?pdb|debugger')
-if [ ${#pdb_check} -gt 0 ]
-then
-        echo "COMMIT REJECTED: commit contains code with break points. Please remove before commiting."
-        echo $pdb_check
-        exit 1
-else
-        echo "Code contains no break points"
+added_lines() {  # $@ = pathspecs; prints "file:+line" for added lines
+  git diff --cached --diff-filter=ACM -U0 --no-color -- "$@" | awk '
+    /^\+\+\+ b\// { file = substr($0, 7); next }
+    /^\+/ && !/^\+\+\+/ { print file ":" $0 }'
+}
+
+py=$(added_lines '*.py' | grep -E ':\+\s*(import i?pdb\b|from i?pdb import|.*\bi?pdb\.set_trace\(|.*\bbreakpoint\(\))')
+js=$(added_lines '*.js' '*.jsx' '*.ts' '*.tsx' '*.mjs' '*.cjs' '*.vue' '*.svelte' \
+     | grep -E ':\+\s*debugger\s*;?\s*$')
+
+found="$py${py:+$'\n'}$js"
+found="${found#$'\n'}"
+if [ -n "$found" ]; then
+  echo "COMMIT REJECTED: staged changes add breakpoints. Remove them before committing:"
+  echo "$found"
+  exit 1
 fi
-
 exit 0
