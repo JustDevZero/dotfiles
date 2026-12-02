@@ -11,3 +11,4 @@ __pycache__
 **/.claude/settings.local.json
 generated_rest.py
 *.dump
+.rtk/
