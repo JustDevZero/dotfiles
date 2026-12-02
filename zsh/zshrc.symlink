@@ -40,6 +40,9 @@ dotfiles_source_readable ${${config_files:#*/path.zsh}:#*/completion.zsh}
 autoload -Uz colors zmv
 colors
 
+# User-installed completions (e.g. sentry-cli); must be on fpath before compinit
+[[ -d "$HOME/.local/share/zsh/site-functions" ]] && fpath=("$HOME/.local/share/zsh/site-functions" $fpath)
+
 autoload -Uz compinit
 zstyle ':completion::complete:*' use-cache on
 zstyle ':completion::complete:*' cache-path "$HOME/.cache/zsh"
